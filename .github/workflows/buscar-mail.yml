@@ -1,0 +1,39 @@
+name: Buscar reporte en el mail
+
+on:
+  schedule:
+    # Cada 2 horas (hora UTC). Se puede ajustar.
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - "archivos/*.xlsx"
+
+permissions:
+  contents: write
+
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar adjuntos y actualizar indice
+        env:
+          MAIL_USUARIO: ${{ secrets.MAIL_USUARIO }}
+          MAIL_CLAVE: ${{ secrets.MAIL_CLAVE }}
+          MAIL_SERVIDOR: ${{ vars.MAIL_SERVIDOR }}
+          MAIL_CARPETA: ${{ vars.MAIL_CARPETA }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            python scripts/buscar_mail.py --solo-indice
+          else
+            python scripts/buscar_mail.py
+          fi
+      - name: Guardar cambios
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add archivos
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -m "Actualizar reportes desde el mail"
+          git push

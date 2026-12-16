@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Indicadores reposición Belgrano</title>
-<meta name="claude:search" content="Tablero de dos indicadores diarios de reposición de picking desde el Depósito Belgrano: el artículo más completo (máximo de saldo sobre volumen máximo de picking) y la tasa de servicio comparando el archivo del día con el del día anterior. Se suben los Excel diarios y la página calcula todo en el navegador, con historial por fecha. Fondo verde oscuro con cifras grandes, al estilo de un panel de operaciones.">
+<meta name="claude:search" content="Tablero de dos indicadores diarios de reposición de picking desde el Depósito Belgrano: el artículo más completo (máximo de saldo sobre volumen máximo de picking) y la tasa de servicio comparando el archivo del día con el del día anterior. Los Excel diarios se toman de una carpeta del repositorio que se llena sola desde el correo, y la página calcula todo con historial por fecha. Fondo verde oscuro con cifras grandes, al estilo de un panel de operaciones.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -26,9 +26,6 @@ header p{color:var(--lime);margin:10px 0 0;max-width:70ch}
 .bar{height:12px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden;margin:10px 0}
 .bar i{display:block;height:100%;background:var(--lime)}
 .bar i.bad{background:var(--coral)}
-.drop{margin-top:28px;border:2px dashed rgba(230,245,200,.6);border-radius:12px;padding:18px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
-.drop.over{background:rgba(230,245,200,.12)}
-.drop span{color:var(--lime);flex:1 1 260px}
 button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--lime);color:var(--g);cursor:pointer}
 button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
 button:focus-visible,.btn:focus-within{outline:3px solid var(--coral);outline-offset:2px}
@@ -64,7 +61,7 @@ pre,.scroll{overflow-x:auto}
 <header>
  <div class="wrap">
   <h1>Reposición Belgrano: indicadores del día</h1>
-  <p id="sub">Subí el Excel diario (Rep.Belgrano_dd-mm-aa.xlsx). La fecha se toma del nombre del archivo.</p>
+  <p id="sub">Cargando el historial de reportes…</p>
   <div class="kpis">
    <div class="kpi">
     <div class="lab">Artículo más completo (máx. saldo / Vol_Max_Pic)</div>
@@ -78,10 +75,6 @@ pre,.scroll{overflow-x:auto}
     <div class="bar"><i id="b2" style="width:0"></i></div>
     <div class="det" id="d2">Necesita el archivo de hoy y el del día anterior.</div>
    </div>
-  </div>
-  <div class="drop" id="drop">
-   <span>Arrastrá aquí uno o varios Excel (por ejemplo, el de hoy y el de ayer), o elegilos.</span>
-   <label class="btn" style="display:inline-flex;align-items:center">Elegir archivos<input id="file" type="file" accept=".xlsx,.xls,.csv" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
   </div>
   <p id="msg"></p>
  </div>
@@ -101,9 +94,8 @@ pre,.scroll{overflow-x:auto}
 <section>
  <div class="wrap">
   <h2>Historial por día</h2>
-  <p class="sub">Se guarda en este navegador. Subiendo un archivo por día, mañana solo hace falta el nuevo.</p>
+  <p class="sub">Los reportes se descargan solos del mail y quedan guardados en la carpeta <a href="https://github.com/tomideblasis-eng/indicadores-belgrano/tree/main/archivos" style="color:inherit">archivos</a> del repositorio. También podés subir uno a mano ahí.</p>
   <div class="hist" id="hist"><p class="note">Sin datos todavía.</p></div>
-  <p style="margin-top:18px"><button class="sec" id="clear">Borrar historial</button></p>
   <p class="note">Indicador 1: máximo de saldo ÷ Vol_Max_Pic entre las filas del archivo. Indicador 2: artículos del día anterior que ya no figuran en el archivo siguiente ÷ artículos del día anterior, comparando por CodArt únicos. Se asigna al día anterior.</p>
  </div>
 </section>
@@ -111,14 +103,12 @@ pre,.scroll{overflow-x:auto}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 {
-const KEY='repBelgrano.v1';
+const RAW='https://raw.githubusercontent.com/tomideblasis-eng/indicadores-belgrano/main/archivos/';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=x=>(x*100).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})+' %';
 const fmtD=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4);
 let days={};
-try{days=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){days={}}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(days))}catch(e){}};
 
 function dateFrom(name,lm){
   const m=name.match(/(\d{1,2})[-_.](\d{1,2})[-_.](\d{2,4})/);
@@ -138,18 +128,23 @@ function summarize(rows){
   }
   return {best,arts,rows:rows.length};
 }
-async function handle(files){
-  $('msg').textContent='';const errs=[];let n=0;
-  for(const f of files){
-    try{
-      const wb=XLSX.read(await f.arrayBuffer());
-      const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
-      const d=dateFrom(f.name,f.lastModified);
-      days[d]={...summarize(rows),file:f.name};n++;
-    }catch(e){errs.push(f.name+': '+e.message)}
-  }
-  save();render();
-  if(errs.length)$('msg').textContent=errs.join(' · ');
+async function load(){
+  const t='?t='+Date.now();
+  try{
+    const r=await fetch(RAW+'index.json'+t);if(!r.ok)throw new Error('No se encontró el índice ('+r.status+')');
+    const names=await r.json();const errs=[];let n=0;
+    await Promise.all(names.map(async f=>{
+      try{const x=await fetch(RAW+encodeURIComponent(f)+t);if(!x.ok)throw new Error(x.status);
+        const wb=XLSX.read(await x.arrayBuffer());
+        const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+        days[dateFrom(f,Date.now())]={...summarize(rows),file:f};
+      }catch(e){errs.push(f+': '+e.message)}
+      $('sub').textContent='Cargando reportes… '+(++n)+' de '+names.length;
+    }));
+    if(!names.length)$('sub').textContent='Todavía no hay reportes en el repositorio.';
+    render();
+    if(errs.length)$('msg').textContent='No se pudieron leer: '+errs.join(' · ');
+  }catch(e){$('sub').textContent='No se pudo cargar el historial.';$('msg').textContent=e.message}
 }
 function rate(prev,cur){
   const p=Object.keys(prev.arts),pend=p.filter(c=>c in cur.arts),done=p.filter(c=>!(c in cur.arts));
@@ -187,14 +182,8 @@ function render(){
    ds.slice().reverse().map(d=>{const i=ds.indexOf(d),nx=ds[i+1];const r=nx?rate(days[d],days[nx]).r:null;
      return '<div class="row"><span>'+fmtD(d)+'</span>'+bar(days[d].best?days[d].best.q:null)+bar(r,r!=null&&r<1)+'</div>'}).join('');
 }
-$('file').addEventListener('change',e=>{handle([...e.target.files]);e.target.value=''});
-const dz=$('drop');
-['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
-['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
-dz.addEventListener('drop',e=>handle([...e.dataTransfer.files]));
-$('clear').addEventListener('click',()=>{days={};save();location.reload()});
 if(typeof XLSX==='undefined')$('msg').textContent='No se pudo cargar el lector de Excel. Recargá la página.';
-render();
+else load();
 }
 </script>
 </body>
