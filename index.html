@@ -64,7 +64,7 @@ pre,.scroll{overflow-x:auto}
   <p id="sub">Cargando el historial de reportes…</p>
   <div class="kpis">
    <div class="kpi">
-    <div class="lab">Artículo más completo (máx. saldo / Vol_Max_Pic)</div>
+    <div class="lab" id="l1">Artículo más completo</div>
     <div class="big" id="k1">–</div>
     <div class="bar"><i id="b1" style="width:0"></i></div>
     <div class="det" id="d1">Esperando archivo…</div>
@@ -96,7 +96,7 @@ pre,.scroll{overflow-x:auto}
   <h2>Historial por día</h2>
   <p class="sub">Los reportes se descargan solos del mail y quedan guardados en la carpeta <a href="https://github.com/tomideblasis-eng/indicadores-belgrano/tree/main/archivos" style="color:inherit">archivos</a> del repositorio. También podés subir uno a mano ahí.</p>
   <div class="hist" id="hist"><p class="note">Sin datos todavía.</p></div>
-  <p class="note">Indicador 1: máximo de saldo ÷ Vol_Max_Pic entre las filas del archivo. Indicador 2: artículos del día anterior que ya no figuran en el archivo siguiente ÷ artículos del día anterior, comparando por CodArt únicos. Se asigna al día anterior. Los sábados cuentan para el Indicador 1 pero no para la tasa de servicio: el viernes se compara directo con el lunes.</p>
+  <p class="note">Indicador 1: máximo de saldo ÷ Vol_Max_Pic entre las filas del archivo. Indicador 2: artículos del día anterior que ya no figuran en el archivo siguiente ÷ artículos del día anterior, comparando por CodArt únicos. Se asigna al día anterior. Los sábados no cuentan para el Indicador 1 (da bajo por ser sábado), pero sí para la tasa de servicio: el viernes se compara con el sábado y el sábado con el lunes.</p>
  </div>
 </section>
 
@@ -161,11 +161,11 @@ function list(codes,arts,cls,txt){
 function render(){
   const ds=Object.keys(days).sort();
   if(!ds.length){$('hist').innerHTML='<p class="note">Sin datos todavía.</p>';return}
-  const ld=ds[ds.length-1],last=days[ld];
-  const ws=ds.filter(d=>!isSat(d));
-  const cd=ws[ws.length-1],cur=cd&&days[cd],pd=ws[ws.length-2],prev=pd&&days[pd];
-  $('sub').textContent='Archivo actual: '+last.file+' ('+DIAS[dow(ld)]+' '+fmtD(ld)+', '+last.rows+' filas, '+Object.keys(last.arts).length+' artículos).'+(prev?' Tasa de servicio: '+fmtD(pd)+' contra '+fmtD(cd)+(isSat(ld)?' (los sábados no se usan para la tasa).':'.'):'');
-  const b=last.best;
+  const cd=ds[ds.length-1],cur=days[cd],pd=ds[ds.length-2],prev=pd&&days[pd];
+  const ws=ds.filter(d=>!isSat(d)),bd=ws[ws.length-1];
+  $('sub').textContent='Archivo actual: '+cur.file+' ('+DIAS[dow(cd)]+' '+fmtD(cd)+', '+cur.rows+' filas, '+Object.keys(cur.arts).length+' artículos).'+(prev?' Tasa de servicio: '+DIAS[dow(pd)]+' '+fmtD(pd)+' contra '+DIAS[dow(cd)]+' '+fmtD(cd)+'.':'');
+  $('l1').textContent='Artículo más completo'+(bd&&bd!==cd?' del '+DIAS[dow(bd)]+' '+fmtD(bd)+' (el sábado no cuenta)':'');
+  const b=bd&&days[bd].best;
   if(b){$('k1').textContent=pct(b.q);$('b1').style.width=Math.min(100,b.q*100)+'%';
     const its=b.items||[b];$('d1').innerHTML=(its.length>1?'Empate entre '+its.length+' artículos:<br>':'')+its.map(i=>'<b>'+esc(i.c)+'</b> · '+esc(i.d)+' · saldo '+esc(i.s)+' de '+esc(i.v)).join('<br>')}
   if(prev){
@@ -179,13 +179,13 @@ function render(){
     $('lNo').innerHTML=list(x.pend,prev.arts,'no','Pendiente');$('lSi').innerHTML=list(x.done,prev.arts,'si','Repuesto');
   }else{
     $('l2').textContent='Tasa de servicio del día anterior';$('k2').textContent='–';$('b2').style.width='0';
-    $('d2').textContent='Se calcula cuando llegue el próximo reporte (sin contar sábados).';
+    $('d2').textContent='Se calcula cuando llegue el próximo reporte.';
     $('lNo').textContent='–';$('lSi').textContent='–';
   }
   const bar=(q,bad)=>q==null?'<span class="note">–</span>':'<div class="hb"><div class="t"><i class="'+(bad?'bad':'')+'" style="width:'+Math.min(100,q*100)+'%"></i></div><b>'+pct(q)+'</b></div>';
   $('hist').innerHTML='<div class="row h"><span>Fecha</span><span>Más completo</span><span>Tasa de servicio</span></div>'+
-   ds.slice().reverse().map(d=>{const sat=isSat(d),i=ws.indexOf(d),nx=ws[i+1];const r=!sat&&nx?rate(days[d],days[nx]).r:null;
-     return '<div class="row"><span>'+DIAS[dow(d)]+' '+fmtD(d)+'</span>'+bar(days[d].best?days[d].best.q:null)+(sat?'<span class="note">No aplica (sábado)</span>':bar(r,r!=null&&r<1))+'</div>'}).join('');
+   ds.slice().reverse().map(d=>{const sat=isSat(d),i=ds.indexOf(d),nx=ds[i+1];const r=nx?rate(days[d],days[nx]).r:null;
+     return '<div class="row"><span>'+DIAS[dow(d)]+' '+fmtD(d)+'</span>'+(sat?'<span class="note">No aplica (sábado)</span>':bar(days[d].best?days[d].best.q:null))+bar(r,r!=null&&r<1)+'</div>'}).join('');
 }
 if(typeof XLSX==='undefined')$('msg').textContent='No se pudo cargar el lector de Excel. Recargá la página.';
 else load();
