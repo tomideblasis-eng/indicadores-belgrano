@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Indicadores reposición Belgrano</title>
-<meta name="claude:search" content="Tablero de dos indicadores diarios de reposición de picking desde el Depósito Belgrano: el artículo más completo (máximo de saldo sobre volumen máximo de picking) y la tasa de servicio comparando el archivo del día con el del día anterior. Los Excel diarios se toman de una carpeta del repositorio que se llena sola desde el correo, y la página calcula todo con historial por fecha. Fondo verde oscuro con cifras grandes, al estilo de un panel de operaciones.">
+<meta name="claude:search" content="Tablero de dos indicadores diarios de reposición de picking desde el Depósito Belgrano: el porcentaje de volumen máximo (máximo de saldo sobre volumen máximo de picking) y la tasa de servicio comparando el archivo del día con el del día anterior. Los Excel diarios se toman de una carpeta del repositorio que se llena sola desde el correo, y la página calcula todo con historial por fecha. Fondo verde oscuro con dos velocímetros de colores, al estilo de un panel de operaciones.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -21,7 +21,7 @@ header p{color:var(--lime);margin:10px 0 0;max-width:70ch}
 .kpi{border-top:2px solid var(--lime);padding-top:14px}
 .kpi .lab{color:var(--lime);font-weight:600}
 .kpi .big{font-size:clamp(56px,9vw,96px);margin:6px 0}
-.gauge{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px}
+.gauge{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .gauge svg{width:min(100%,300px);height:auto;flex:none}
 .gauge .big{font-size:clamp(44px,6vw,64px)}
 .cat{display:inline-block;padding:3px 12px;border-radius:99px;font-weight:700;color:#0b1f1a}
@@ -70,9 +70,11 @@ pre,.scroll{overflow-x:auto}
   <p id="sub">Cargando el historial de reportes…</p>
   <div class="kpis">
    <div class="kpi">
-    <div class="lab" id="l1">Artículo más completo</div>
-    <div class="big" id="k1">–</div>
-    <div class="bar"><i id="b1" style="width:0"></i></div>
+    <div class="lab" id="l1">% de Volumen Máximo</div>
+    <div class="gauge">
+     <svg id="g1" viewBox="-18 -6 236 128" role="img" aria-label="Velocímetro de porcentaje de volumen máximo"></svg>
+     <div><div class="big" id="k1">–</div><span class="cat" id="c1"></span></div>
+    </div>
     <div class="det" id="d1">Esperando archivo…</div>
    </div>
    <div class="kpi">
@@ -104,7 +106,7 @@ pre,.scroll{overflow-x:auto}
   <h2>Historial por día</h2>
   <p class="sub">Los reportes se descargan solos del mail y quedan guardados en la carpeta <a href="https://github.com/tomideblasis-eng/indicadores-belgrano/tree/main/archivos" style="color:inherit">archivos</a> del repositorio. También podés subir uno a mano ahí.</p>
   <div class="hist" id="hist"><p class="note">Sin datos todavía.</p></div>
-  <p class="note">Indicador 1: máximo de saldo ÷ Vol_Max_Pic entre las filas del archivo. Indicador 2: artículos del día anterior que ya no figuran en el archivo siguiente ÷ artículos del día anterior, comparando por CodArt únicos. Se asigna al día anterior. Los sábados no cuentan para el Indicador 1 (da bajo por ser sábado), pero sí para la tasa de servicio: el viernes se compara con el sábado y el sábado con el lunes.</p>
+  <p class="note">Indicador 1 (% de Volumen Máximo): máximo de saldo ÷ Vol_Max_Pic entre las filas del archivo, con el artículo que lo alcanza. Indicador 2: artículos del día anterior que ya no figuran en el archivo siguiente ÷ artículos del día anterior, comparando por CodArt únicos. Se asigna al día anterior. Los sábados no cuentan para el Indicador 1 (da bajo por ser sábado), pero sí para la tasa de servicio: el viernes se compara con el sábado y el sábado con el lunes.</p>
  </div>
 </section>
 
@@ -153,7 +155,7 @@ async function load(){
       $('sub').textContent='Cargando reportes… '+(++n)+' de '+names.length;
     }));
     if(!names.length)$('sub').textContent='Todavía no hay reportes en el repositorio.';
-    gauge(null);render();
+    render();
     if(errs.length)$('msg').textContent='No se pudieron leer: '+errs.join(' · ');
   }catch(e){$('sub').textContent='No se pudo cargar el historial.';$('msg').textContent=e.message}
 }
@@ -166,19 +168,20 @@ function list(codes,arts,cls,txt){
   return '<div class="scroll"><table class="stack"><thead><tr><th>CodArt</th><th>Descripción</th><th></th></tr></thead><tbody>'+
    codes.map(c=>'<tr><td>'+esc(c)+'</td><td>'+esc(arts[c])+'</td><td><span class="pill '+cls+'">'+txt+'</span></td></tr>').join('')+'</tbody></table></div>';
 }
-const CATS=[[1,'Perfecto','#2fd27f'],[.95,'Excelente','#7fe07a'],[.8,'Bueno','#c8e86a'],[.7,'Regular','#f7d046'],[.5,'Malo','#ff9a3d'],[0,'Muy malo','#ff5a4a']];
-const cat=r=>CATS.find(c=>r>=c[0]-1e-9);
-function gauge(r){
-  const P=v=>{const a=Math.PI*(1-v);return [(100+80*Math.cos(a)).toFixed(2),(105-80*Math.sin(a)).toFixed(2)]};
-  const arc=(a,b,col)=>{const[x1,y1]=P(a),[x2,y2]=P(b);return '<path d="M'+x1+' '+y1+'A80 80 0 0 1 '+x2+' '+y2+'" stroke="'+col+'" stroke-width="18" fill="none"/>'};
-  const seg=[[0,.5,5],[.5,.7,4],[.7,.8,3],[.8,.95,2],[.95,1,1]];
-  let h=seg.map(([a,b,i])=>arc(a,b,CATS[i][2])).join('');
-  h+=[[0,0,9],[50,0,0],[70,0,0],[80,0,0],[95,0,-2],[100,0,10]].map(([t,dx,dy])=>{const a=Math.PI*(1-t/100),x=100+101*Math.cos(a)+dx,y=105-101*Math.sin(a)+3+dy;return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" fill="#e6f5c8" font-size="10" text-anchor="middle">'+t+'</text>'}).join('');
-  if(r!=null){const a=Math.PI*(1-Math.max(0,Math.min(1,r)));
-    h+='<line x1="100" y1="105" x2="'+(100+68*Math.cos(a)).toFixed(2)+'" y2="'+(105-68*Math.sin(a)).toFixed(2)+'" stroke="#fff" stroke-width="4" stroke-linecap="round"/>';}
+const G1={min:.25,max:.65,ticks:[25,35,40,45,50,55,65],cats:[[.55+1e-6,'Adelantado','#5ab8ff'],[.5,'A tiempo','#2fd27f'],[.45,'Retrasado','#f7d046'],[.4,'Muy retrasado','#ff9a3d'],[.35,'Cuidado, muy bajo','#ff6a4a'],[0,'Manden ayuda','#ff3b5c']]};
+const G2={min:0,max:1,ticks:[0,50,70,80,95,100],cats:[[1,'Perfecto','#2fd27f'],[.95,'Excelente','#7fe07a'],[.8,'Bueno','#c8e86a'],[.7,'Regular','#f7d046'],[.5,'Malo','#ff9a3d'],[0,'Muy malo','#ff5a4a']]};
+const cat=(g,r)=>g.cats.find(c=>r>=c[0]-1e-9);
+function gauge(n,g,r){
+  const f=v=>Math.max(0,Math.min(1,(v-g.min)/(g.max-g.min)));
+  const P=(v,rad)=>{const a=Math.PI*(1-f(v));return [100+rad*Math.cos(a),105-rad*Math.sin(a)]};
+  const arc=(a,b,col)=>{if(f(b)-f(a)<1e-6)return '';const[x1,y1]=P(a,80),[x2,y2]=P(b,80);return '<path d="M'+x1.toFixed(2)+' '+y1.toFixed(2)+'A80 80 0 0 1 '+x2.toFixed(2)+' '+y2.toFixed(2)+'" stroke="'+col+'" stroke-width="18" fill="none"/>'};
+  let h='',top=g.max;
+  for(const c of g.cats){const lo=Math.max(g.min,c[0]);h+=arc(lo,top,c[2]);top=Math.min(top,lo)}
+  h+=g.ticks.map(t=>{const v=t/100;let[x,y]=P(v,101);y+=3;if(f(v)<.02||f(v)>.98)y+=9;return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" fill="#e6f5c8" font-size="10" text-anchor="middle">'+t+'</text>'}).join('');
+  if(r!=null){const[x,y]=P(r,68);h+='<line x1="100" y1="105" x2="'+x.toFixed(2)+'" y2="'+y.toFixed(2)+'" stroke="#fff" stroke-width="4" stroke-linecap="round"/>'}
   h+='<circle cx="100" cy="105" r="7" fill="#fff"/>';
-  $('g2').innerHTML=h;
-  const c=r==null?null:cat(r);$('c2').textContent=c?c[1]:'';$('c2').style.background=c?c[2]:'';
+  $('g'+n).innerHTML=h;
+  const c=r==null?null:cat(g,r);$('c'+n).textContent=c?c[1]:'';$('c'+n).style.background=c?c[2]:'';
 }
 function render(){
   const ds=Object.keys(days).sort();
@@ -186,31 +189,32 @@ function render(){
   const cd=ds[ds.length-1],cur=days[cd],pd=ds[ds.length-2],prev=pd&&days[pd];
   const ws=ds.filter(d=>!isSat(d)),bd=ws[ws.length-1];
   $('sub').textContent='Archivo actual: '+cur.file+' ('+DIAS[dow(cd)]+' '+fmtD(cd)+', '+cur.rows+' filas, '+Object.keys(cur.arts).length+' artículos).'+(prev?' Tasa de servicio: '+DIAS[dow(pd)]+' '+fmtD(pd)+' contra '+DIAS[dow(cd)]+' '+fmtD(cd)+'.':'');
-  $('l1').textContent='Artículo más completo'+(bd&&bd!==cd?' del '+DIAS[dow(bd)]+' '+fmtD(bd)+' (el sábado no cuenta)':'');
+  $('l1').textContent='% de Volumen Máximo'+(bd&&bd!==cd?' del '+DIAS[dow(bd)]+' '+fmtD(bd)+' (el sábado no cuenta)':'');
   const b=bd&&days[bd].best;
-  if(b){$('k1').textContent=pct(b.q);$('b1').style.width=Math.min(100,b.q*100)+'%';
+  gauge(1,G1,b?b.q:null);
+  if(b){$('k1').textContent=pct(b.q);
     const its=b.items||[b];$('d1').innerHTML=(its.length>1?'Empate entre '+its.length+' artículos:<br>':'')+its.map(i=>'<b>'+esc(i.c)+'</b> · '+esc(i.d)+' · saldo '+esc(i.s)+' de '+esc(i.v)).join('<br>')}
   if(prev){
     const x=rate(prev,cur);
     $('l2').textContent='Tasa de servicio del '+fmtD(pd);
-    $('k2').textContent=pct(x.r);gauge(x.r);
+    $('k2').textContent=pct(x.r);gauge(2,G2,x.r);
     $('d2').innerHTML='Repuestos <b>'+x.done.length+'</b> de '+x.p.length+' artículos · <b>'+x.pend.length+'</b> siguen en el archivo del '+fmtD(cd);
     $('h2s').textContent='Tasa de servicio del '+fmtD(pd)+': detalle';
     $('s2').textContent='Los '+x.p.length+' artículos del '+fmtD(pd)+' comparados con el archivo del '+fmtD(cd)+'.';
     $('tNo').textContent='Siguen pendientes ('+x.pend.length+')';$('tSi').textContent='Repuestos, ya no aparecen ('+x.done.length+')';
     $('lNo').innerHTML=list(x.pend,prev.arts,'no','Pendiente');$('lSi').innerHTML=list(x.done,prev.arts,'si','Repuesto');
   }else{
-    $('l2').textContent='Tasa de servicio del día anterior';$('k2').textContent='–';gauge(null);
+    $('l2').textContent='Tasa de servicio del día anterior';$('k2').textContent='–';gauge(2,G2,null);
     $('d2').textContent='Se calcula cuando llegue el próximo reporte.';
     $('lNo').textContent='–';$('lSi').textContent='–';
   }
   const bar=(q,bad,c)=>q==null?'<span class="note">–</span>':'<div class="hb"><div class="t"><i style="width:'+Math.min(100,q*100)+'%'+(c?';background:'+c[2]:'')+'"></i></div><b>'+pct(q)+'</b>'+(c?'<span class="hcat" style="background:'+c[2]+'">'+c[1]+'</span>':'')+'</div>';
-  $('hist').innerHTML='<div class="row h"><span>Fecha</span><span>Más completo</span><span>Tasa de servicio</span></div>'+
+  $('hist').innerHTML='<div class="row h"><span>Fecha</span><span>% Vol. Máximo</span><span>Tasa de servicio</span></div>'+
    ds.slice().reverse().map(d=>{const sat=isSat(d),i=ds.indexOf(d),nx=ds[i+1];const r=nx?rate(days[d],days[nx]).r:null;
-     return '<div class="row"><span>'+DIAS[dow(d)]+' '+fmtD(d)+'</span>'+(sat?'<span class="note">No aplica (sábado)</span>':bar(days[d].best?days[d].best.q:null))+bar(r,false,r!=null&&cat(r))+'</div>'}).join('');
+     return '<div class="row"><span>'+DIAS[dow(d)]+' '+fmtD(d)+'</span>'+(sat?'<span class="note">No aplica (sábado)</span>':bar(days[d].best?days[d].best.q:null,false,days[d].best&&cat(G1,days[d].best.q)))+bar(r,false,r!=null&&cat(G2,r))+'</div>'}).join('');
 }
 if(typeof XLSX==='undefined')$('msg').textContent='No se pudo cargar el lector de Excel. Recargá la página.';
-else{gauge(null);load();}
+else{gauge(1,G1,null);gauge(2,G2,null);load();}
 }
 </script>
 </body>
