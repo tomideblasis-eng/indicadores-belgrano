@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indicadores reposición Belgrano</title>
+<meta name="claude:search" content="Tablero de dos indicadores diarios de reposición de picking desde el Depósito Belgrano: el artículo más completo (máximo de saldo sobre volumen máximo de picking) y la tasa de servicio comparando el archivo del día con el del día anterior. Se suben los Excel diarios y la página calcula todo en el navegador, con historial por fecha. Fondo verde oscuro con cifras grandes, al estilo de un panel de operaciones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1715);--ink:light-dark(#14201d,#e8efe9);--mut:light-dark(#5b6b66,#9fb0aa);--line:light-dark(#dfe7e3,#26332f);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--ok:light-dark(#00463c,#bfe59a);--card:light-dark(#f4f8f5,#16211e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--g);color:#fff;padding:28px 0 36px}
+header h1{font-size:clamp(30px,4.5vw,46px);max-width:24ch}
+header p{color:var(--lime);margin:10px 0 0;max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px;margin-top:28px}
+.kpi{border-top:2px solid var(--lime);padding-top:14px}
+.kpi .lab{color:var(--lime);font-weight:600}
+.kpi .big{font-size:clamp(56px,9vw,96px);margin:6px 0}
+.kpi .det{color:#fff;opacity:.92}
+.kpi .det b{color:var(--lime)}
+.bar{height:12px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;background:var(--lime)}
+.bar i.bad{background:var(--coral)}
+.drop{margin-top:28px;border:2px dashed rgba(230,245,200,.6);border-radius:12px;padding:18px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.drop.over{background:rgba(230,245,200,.12)}
+.drop span{color:var(--lime);flex:1 1 260px}
+button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--lime);color:var(--g);cursor:pointer}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,.btn:focus-within{outline:3px solid var(--coral);outline-offset:2px}
+#msg{color:var(--coral);font-weight:600;margin:8px 0 0;min-height:1em}
+header #msg{color:#ffd2ca}
+section{padding:36px 0;border-bottom:1px solid var(--line)}
+section h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+.sub{color:var(--mut);margin:0 0 18px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+h3{font-size:17px;margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;font-weight:600}
+.pill.no{background:var(--coral);color:#fff}
+.pill.si{background:var(--lime);color:var(--g)}
+.hist .row{display:grid;grid-template-columns:7em minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist .row.h{color:var(--mut);font-weight:600}
+.hb{display:flex;align-items:center;gap:10px}
+.hb .t{height:10px;flex:1;background:var(--card);border-radius:5px;overflow:hidden}
+.hb .t i{display:block;height:100%;background:var(--g)}
+:root[data-theme=dark] .hb .t i{background:#bfe59a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hb .t i{background:#bfe59a}}
+.hb .t i.bad{background:var(--coral)}
+.hb b{width:4.2em;text-align:right;font-variant-numeric:tabular-nums}
+.note{color:var(--mut);font-size:14px}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.hist .row{grid-template-columns:5.5em minmax(0,1fr) minmax(0,1fr);gap:8px}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>Reposición Belgrano: indicadores del día</h1>
+  <p id="sub">Subí el Excel diario (Rep.Belgrano_dd-mm-aa.xlsx). La fecha se toma del nombre del archivo.</p>
+  <div class="kpis">
+   <div class="kpi">
+    <div class="lab">Artículo más completo (máx. saldo / Vol_Max_Pic)</div>
+    <div class="big" id="k1">–</div>
+    <div class="bar"><i id="b1" style="width:0"></i></div>
+    <div class="det" id="d1">Esperando archivo…</div>
+   </div>
+   <div class="kpi">
+    <div class="lab" id="l2">Tasa de servicio del día anterior</div>
+    <div class="big" id="k2">–</div>
+    <div class="bar"><i id="b2" style="width:0"></i></div>
+    <div class="det" id="d2">Necesita el archivo de hoy y el del día anterior.</div>
+   </div>
+  </div>
+  <div class="drop" id="drop">
+   <span>Arrastrá aquí uno o varios Excel (por ejemplo, el de hoy y el de ayer), o elegilos.</span>
+   <label class="btn" style="display:inline-flex;align-items:center">Elegir archivos<input id="file" type="file" accept=".xlsx,.xls,.csv" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
+  </div>
+  <p id="msg"></p>
+ </div>
+</header>
+
+<section>
+ <div class="wrap">
+  <h2 id="h2s">Tasa de servicio: detalle</h2>
+  <p class="sub" id="s2">Artículos (por CodArt) del archivo anterior y si siguen pendientes hoy.</p>
+  <div class="cols">
+   <div><h3 id="tNo">Siguen pendientes</h3><div id="lNo" class="note">–</div></div>
+   <div><h3 id="tSi">Repuestos (ya no aparecen)</h3><div id="lSi" class="note">–</div></div>
+  </div>
+ </div>
+</section>
+
+<section>
+ <div class="wrap">
+  <h2>Historial por día</h2>
+  <p class="sub">Se guarda en este navegador. Subiendo un archivo por día, mañana solo hace falta el nuevo.</p>
+  <div class="hist" id="hist"><p class="note">Sin datos todavía.</p></div>
+  <p style="margin-top:18px"><button class="sec" id="clear">Borrar historial</button></p>
+  <p class="note">Indicador 1: máximo de saldo ÷ Vol_Max_Pic entre las filas del archivo. Indicador 2: artículos del día anterior que ya no figuran en el archivo siguiente ÷ artículos del día anterior, comparando por CodArt únicos. Se asigna al día anterior.</p>
+ </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const KEY='repBelgrano.v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=x=>(x*100).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})+' %';
+const fmtD=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4);
+let days={};
+try{days=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){days={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(days))}catch(e){}};
+
+function dateFrom(name,lm){
+  const m=name.match(/(\d{1,2})[-_.](\d{1,2})[-_.](\d{2,4})/);
+  if(m){let y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}
+  const d=new Date(lm);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function summarize(rows){
+  const norm=r=>{const o={};for(const k in r)o[k.trim().toLowerCase()]=r[k];return o};
+  rows=rows.map(norm);
+  if(!rows.length||!('codart' in rows[0])||!('saldo' in rows[0])||!('vol_max_pic' in rows[0]))throw new Error('El archivo no tiene las columnas CodArt, saldo y Vol_Max_Pic.');
+  let best=null;const arts={};
+  for(const r of rows){
+    const c=String(r.codart??'').trim();if(!c)continue;
+    arts[c]=String(r.descripcion??'');
+    const v=+r.vol_max_pic,s=+r.saldo;
+    if(v>0&&isFinite(s)){const q=s/v,it={c,d:arts[c],s,v};if(!best||q>best.q+1e-9)best={q,items:[it]};else if(Math.abs(q-best.q)<=1e-9&&!best.items.some(x=>x.c===c))best.items.push(it)}
+  }
+  return {best,arts,rows:rows.length};
+}
+async function handle(files){
+  $('msg').textContent='';const errs=[];let n=0;
+  for(const f of files){
+    try{
+      const wb=XLSX.read(await f.arrayBuffer());
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+      const d=dateFrom(f.name,f.lastModified);
+      days[d]={...summarize(rows),file:f.name};n++;
+    }catch(e){errs.push(f.name+': '+e.message)}
+  }
+  save();render();
+  if(errs.length)$('msg').textContent=errs.join(' · ');
+}
+function rate(prev,cur){
+  const p=Object.keys(prev.arts),pend=p.filter(c=>c in cur.arts),done=p.filter(c=>!(c in cur.arts));
+  return {r:p.length?done.length/p.length:0,p,pend,done};
+}
+function list(codes,arts,cls,txt){
+  if(!codes.length)return '<p class="note">Ninguno.</p>';
+  return '<div class="scroll"><table class="stack"><thead><tr><th>CodArt</th><th>Descripción</th><th></th></tr></thead><tbody>'+
+   codes.map(c=>'<tr><td>'+esc(c)+'</td><td>'+esc(arts[c])+'</td><td><span class="pill '+cls+'">'+txt+'</span></td></tr>').join('')+'</tbody></table></div>';
+}
+function render(){
+  const ds=Object.keys(days).sort();
+  if(!ds.length){$('hist').innerHTML='<p class="note">Sin datos todavía.</p>';return}
+  const cd=ds[ds.length-1],cur=days[cd],pd=ds[ds.length-2],prev=pd&&days[pd];
+  $('sub').textContent='Archivo actual: '+cur.file+' ('+fmtD(cd)+', '+cur.rows+' filas, '+Object.keys(cur.arts).length+' artículos).'+(prev?' Se compara con '+fmtD(pd)+'.':'');
+  const b=cur.best;
+  if(b){$('k1').textContent=pct(b.q);$('b1').style.width=Math.min(100,b.q*100)+'%';
+    const its=b.items||[b];$('d1').innerHTML=(its.length>1?'Empate entre '+its.length+' artículos:<br>':'')+its.map(i=>'<b>'+esc(i.c)+'</b> · '+esc(i.d)+' · saldo '+esc(i.s)+' de '+esc(i.v)).join('<br>')}
+  if(prev){
+    const x=rate(prev,cur);
+    $('l2').textContent='Tasa de servicio del '+fmtD(pd);
+    $('k2').textContent=pct(x.r);$('b2').style.width=x.r*100+'%';$('b2').className=x.r<1?'bad':'';
+    $('d2').innerHTML='Repuestos <b>'+x.done.length+'</b> de '+x.p.length+' artículos · <b>'+x.pend.length+'</b> siguen en el archivo del '+fmtD(cd);
+    $('h2s').textContent='Tasa de servicio del '+fmtD(pd)+': detalle';
+    $('s2').textContent='Los '+x.p.length+' artículos del '+fmtD(pd)+' comparados con el archivo del '+fmtD(cd)+'.';
+    $('tNo').textContent='Siguen pendientes ('+x.pend.length+')';$('tSi').textContent='Repuestos, ya no aparecen ('+x.done.length+')';
+    $('lNo').innerHTML=list(x.pend,prev.arts,'no','Pendiente');$('lSi').innerHTML=list(x.done,prev.arts,'si','Repuesto');
+  }else{
+    $('l2').textContent='Tasa de servicio del día anterior';$('k2').textContent='–';$('b2').style.width='0';
+    $('d2').textContent='Subí también el archivo del día anterior para calcularla.';
+    $('lNo').textContent='–';$('lSi').textContent='–';
+  }
+  const bar=(q,bad)=>q==null?'<span class="note">–</span>':'<div class="hb"><div class="t"><i class="'+(bad?'bad':'')+'" style="width:'+Math.min(100,q*100)+'%"></i></div><b>'+pct(q)+'</b></div>';
+  $('hist').innerHTML='<div class="row h"><span>Fecha</span><span>Más completo</span><span>Tasa de servicio</span></div>'+
+   ds.slice().reverse().map(d=>{const i=ds.indexOf(d),nx=ds[i+1];const r=nx?rate(days[d],days[nx]).r:null;
+     return '<div class="row"><span>'+fmtD(d)+'</span>'+bar(days[d].best?days[d].best.q:null)+bar(r,r!=null&&r<1)+'</div>'}).join('');
+}
+$('file').addEventListener('change',e=>{handle([...e.target.files]);e.target.value=''});
+const dz=$('drop');
+['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
+dz.addEventListener('drop',e=>handle([...e.dataTransfer.files]));
+$('clear').addEventListener('click',()=>{days={};save();location.reload()});
+if(typeof XLSX==='undefined')$('msg').textContent='No se pudo cargar el lector de Excel. Recargá la página.';
+render();
+}
+</script>
+</body>
+</html>
